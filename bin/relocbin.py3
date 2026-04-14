@@ -248,7 +248,17 @@ def Createheader(header, version, bitfield_size):
     return newheader
 
 
-def diff(file1: str, file2: str, output, formatversion: int, color, verbose):
+def diff(file1: str, file2: str, output, formatversion: int, color, verbose, disable_truncate_zero_table: bool):
+    """Compare two binary files and generate a reloc binary file for Orix.
+
+    @param file1: str, filename of the first binary file (reference)
+    @param file2: str, filename of the second binary file (to compare)
+    @param output: str, filename of the output binary file (reloc binary file)
+    @param formatversion: int, format version of the output binary file (2 or 3)
+    @param color: bool, if True, the output will be colored
+    @param verbose: bool, if True, the output will be verbose
+    @param disable_truncate_zero_table: bool, if True, the zero table will not be truncated
+    """
     i = 0
     s1 = ""
     s2 = ""
@@ -417,7 +427,9 @@ def diff(file1: str, file2: str, output, formatversion: int, color, verbose):
                             header1['version'] = formatversion
 
                         with open(output, "wb") as orixbinary:
-                            if map_size_mini < len(bitfieldmap):
+                            print(disable_truncate_zero_table)
+                            if map_size_mini < len(bitfieldmap) and not disable_truncate_zero_table:
+                                print("Warning: reduce map table size to reduce overhead. Use --disable-truncate-zero-table to disable this feature. It should produce strange beahavior for Orix kernel (ex : crash)")
                                 print("-Truncate reloc table from %d to %d (%4.2f%%)" % (len(bitfieldmap), map_size_mini, -(len(bitfieldmap)-map_size_mini)/len(bitfieldmap)*100))
                                 # Set dynlib table mapping
                                 header1 = modify_header_dynlib(header1, filesize_without_header + map_size_mini )
@@ -428,6 +440,7 @@ def diff(file1: str, file2: str, output, formatversion: int, color, verbose):
 
 
                             else:
+                                # disable_truncate_zero_table is True or map_size_mini >= len(bitfieldmap)
                                 bitfieldmap_size = len(bitfieldmap)
                                 header1 = modify_header_dynlib(header1, filesize_without_header)
                                 orixbinary.write(Createheader(header1, formatversion, bitfieldmap_size))
@@ -507,9 +520,11 @@ def main():
     parser.add_argument('--verbose', '-v', default=False, action='store_true', help='verbose mode')
     parser.add_argument('--version', '-V', action='version', version='%%(prog)s v%s' % __version__)
 
+    parser.add_argument('--disable-truncate-zero-table', '-D',  default=False, dest='disable_truncate_zero_table', action='store_true', help='Disable truncating zero table')
+
     args = parser.parse_args()
 
-    diff(args.file1, args.file2, args.outputfile, args.formatversion, args.color, args.verbose)
+    diff(args.file1, args.file2, args.outputfile, args.formatversion, args.color, args.verbose, args.disable_truncate_zero_table)
 
     # print(args)
 
